@@ -1,0 +1,10 @@
+{
+  "name": "Variable Mode Duplicator",
+  "api": "1.0.0",
+  "main": "code.js",
+  "ui": "ui.html",
+  "editorType": ["figma"],
+  "id": "1631301287600955037",
+  "networkAccess": { "allowedDomains": ["none"] },
+  "documentAccess": "dynamic-page"
+}

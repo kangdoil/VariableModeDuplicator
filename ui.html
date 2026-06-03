@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="ko" translate="no" class="notranslate">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Variable Mode Duplicator</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #1e1e1e;
+    --surface: #2c2c2c;
+    --surface-2: #383838;
+    --border: #444;
+    --border-focus: #18a0fb;
+    --text-primary: #e8e8e8;
+    --text-secondary: #999;
+    --text-disabled: #555;
+    --accent: #18a0fb;
+    --accent-hover: #0d8de3;
+    --accent-dim: rgba(24, 160, 251, 0.12);
+    --success: #4caf82;
+    --error: #f24822;
+    --tag-bg: #2a3a4a;
+    --tag-text: #7dc4f7;
+    --radius: 6px;
+    --radius-sm: 4px;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text-primary);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-size: 12px;
+    line-height: 1.5;
+    padding: 16px;
+    min-height: 100vh;
+    user-select: none;
+  }
+
+  /* ── Header ── */
+  .header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+  .header-icon {
+    width: 28px; height: 28px;
+    background: var(--accent);
+    border-radius: var(--radius-sm);
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .header-icon svg { width: 16px; height: 16px; }
+  .header-title { font-size: 13px; font-weight: 600; color: var(--text-primary); }
+  .header-sub { font-size: 11px; color: var(--text-secondary); margin-top: 1px; }
+
+  /* ── Section ── */
+  .section { margin-bottom: 16px; }
+  .section-label {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-bottom: 8px;
+  }
+
+  /* ── Frame Badge ── */
+  .frame-info {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 10px 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .frame-info svg { color: var(--accent); flex-shrink: 0; }
+  .frame-names {
+    font-size: 12px;
+    color: var(--text-primary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .frame-count {
+    margin-left: auto;
+    background: var(--accent-dim);
+    color: var(--accent);
+    border-radius: 10px;
+    padding: 1px 7px;
+    font-size: 11px;
+    font-weight: 600;
+    flex-shrink: 0;
+  }
+
+  /* ── Collection List ── */
+  .collection-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .collection-item {
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius);
+    padding: 10px 12px;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .collection-item:hover { border-color: #666; }
+  .collection-item.selected {
+    border-color: var(--accent);
+    background: var(--accent-dim);
+  }
+
+  .collection-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .checkbox {
+    width: 14px; height: 14px;
+    border: 1.5px solid var(--border);
+    border-radius: 3px;
+    background: transparent;
+    flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.15s;
+  }
+  .collection-item.selected .checkbox {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+  .checkbox-check {
+    display: none;
+    width: 8px; height: 8px;
+  }
+  .collection-item.selected .checkbox-check { display: block; }
+
+  .collection-name {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-primary);
+    flex: 1;
+  }
+
+  .mode-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding-left: 22px;
+  }
+  .mode-tag {
+    background: var(--surface-2);
+    color: var(--text-secondary);
+    border-radius: 3px;
+    padding: 1px 4px 1px 6px;
+    font-size: 10px;
+    font-weight: 500;
+    transition: all 0.15s;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+  }
+  .collection-item.selected .mode-tag {
+    background: rgba(24, 160, 251, 0.15);
+    color: var(--tag-text);
+  }
+  .mode-tag.excluded {
+    background: var(--surface-2);
+    color: var(--text-disabled);
+    text-decoration: line-through;
+    opacity: 0.5;
+  }
+  .mode-tag-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 12px;
+    height: 12px;
+    border-radius: 2px;
+    cursor: pointer;
+    opacity: 0.6;
+    flex-shrink: 0;
+    transition: opacity 0.1s, background 0.1s;
+  }
+  .mode-tag-close:hover {
+    opacity: 1;
+    background: rgba(255,255,255,0.12);
+  }
+  .mode-tag.excluded .mode-tag-close {
+    opacity: 0.5;
+  }
+
+  /* ── Preview Box ── */
+  .preview-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .preview-label {
+    font-size: 11px;
+    color: var(--text-secondary);
+  }
+  .preview-count {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--accent);
+    line-height: 1;
+  }
+  .preview-unit { font-size: 11px; color: var(--text-secondary); margin-top: 2px; }
+  .preview-formula {
+    font-size: 10px;
+    color: var(--text-secondary);
+    text-align: right;
+    line-height: 1.6;
+  }
+  .preview-formula span { color: var(--text-primary); font-weight: 500; }
+
+  /* ── Error State ── */
+  .error-state {
+    background: rgba(242, 72, 34, 0.1);
+    border: 1px solid rgba(242, 72, 34, 0.3);
+    border-radius: var(--radius);
+    padding: 16px;
+    text-align: center;
+    display: none;
+  }
+  .error-state.visible { display: block; }
+  .error-icon { font-size: 24px; margin-bottom: 8px; }
+  .error-msg { font-size: 12px; color: #f24822; font-weight: 500; margin-bottom: 4px; }
+  .error-sub { font-size: 11px; color: var(--text-secondary); }
+
+  /* ── Loading ── */
+  .loading-state {
+    text-align: center;
+    padding: 32px 16px;
+    display: none;
+  }
+  .loading-state.visible { display: block; }
+  .spinner {
+    width: 20px; height: 20px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    margin: 0 auto 12px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── Main Content ── */
+  .main-content { display: none; }
+  .main-content.visible { display: block; }
+
+  /* ── Success Toast ── */
+  .toast {
+    position: fixed;
+    bottom: 70px;
+    left: 16px; right: 16px;
+    background: var(--success);
+    color: #fff;
+    border-radius: var(--radius);
+    padding: 10px 14px;
+    font-size: 12px;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    opacity: 0;
+    transform: translateY(8px);
+    transition: opacity 0.2s, transform 0.2s;
+    pointer-events: none;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  /* ── Buttons ── */
+  .btn-row {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    padding: 12px 16px;
+    background: var(--bg);
+    border-top: 1px solid var(--border);
+    display: flex;
+    gap: 8px;
+  }
+
+  .btn {
+    flex: 1;
+    height: 36px;
+    border-radius: var(--radius);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    border: none;
+    transition: all 0.15s;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: #fff;
+  }
+  .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+  .btn-primary:disabled {
+    background: var(--surface-2);
+    color: var(--text-disabled);
+    cursor: not-allowed;
+  }
+  .btn-ghost {
+    background: var(--surface);
+    color: var(--text-secondary);
+    border: 1px solid var(--border);
+    flex: 0 0 auto;
+    padding: 0 14px;
+  }
+  .btn-ghost:hover { background: var(--surface-2); color: var(--text-primary); }
+
+  /* ── Divider ── */
+  .divider {
+    height: 1px;
+    background: var(--border);
+    margin: 14px 0;
+  }
+
+  /* ── Bottom padding for fixed btn row ── */
+  .bottom-spacer { height: 60px; }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="header">
+  <div class="header-icon">
+    <svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect x="1" y="1" width="6" height="6" rx="1" fill="white" opacity="0.9"/>
+      <rect x="9" y="1" width="6" height="6" rx="1" fill="white" opacity="0.6"/>
+      <rect x="1" y="9" width="6" height="6" rx="1" fill="white" opacity="0.6"/>
+      <rect x="9" y="9" width="6" height="6" rx="1" fill="white" opacity="0.3"/>
+    </svg>
+  </div>
+  <div>
+    <div class="header-title">Variable Mode Duplicator</div>
+    <div class="header-sub">Collection Mode 기준 프레임 자동 생성</div>
+  </div>
+</div>
+
+<!-- Loading -->
+<div class="loading-state visible" id="loadingState">
+  <div class="spinner"></div>
+  <div style="color: var(--text-secondary); font-size: 12px;">선택된 프레임 분석 중…</div>
+</div>
+
+<!-- Error -->
+<div class="error-state" id="errorState">
+  <div class="error-icon">⚠️</div>
+  <div class="error-msg" id="errorMsg">오류가 발생했습니다.</div>
+  <div class="error-sub">프레임을 선택한 후 다시 시도해주세요.</div>
+</div>
+
+<!-- Main -->
+<div class="main-content" id="mainContent">
+
+  <!-- 선택된 프레임 -->
+  <div class="section">
+    <div class="section-label">선택된 프레임</div>
+    <div class="frame-info">
+      <div class="frame-names" id="frameNames">—</div>
+      <div class="frame-count" id="frameCount">0</div>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <!-- Collection 선택 -->
+  <div class="section">
+    <div class="section-label">감지된 Variable Collection</div>
+    <div class="collection-list" id="collectionList">
+      <!-- 동적 생성 -->
+    </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <!-- 생성 미리보기 -->
+  <div class="section">
+    <div class="section-label">생성 미리보기</div>
+    <div class="preview-box">
+      <div>
+        <div class="preview-count" id="previewCount">0</div>
+        <div class="preview-unit">개의 프레임 생성</div>
+      </div>
+      <div class="preview-formula" id="previewFormula">
+        —
+      </div>
+    </div>
+  </div>
+
+  <div class="bottom-spacer"></div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast">
+  <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+    <circle cx="7" cy="7" r="6" fill="white" opacity="0.3"/>
+    <polyline points="4,7 6,9 10,5" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </svg>
+  <span id="toastMsg">프레임이 생성되었습니다.</span>
+</div>
+
+<!-- Button Row -->
+<div class="btn-row">
+  <button class="btn btn-ghost" id="btnRefresh" onclick="refresh()" title="새로고침">
+    <svg width="13" height="13" viewBox="0 0 13 13" fill="none">
+      <path d="M11.5 6.5a5 5 0 1 1-1.5-3.54" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+      <polyline points="10,1 10,4 7,4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    </svg>
+  </button>
+  <button class="btn btn-primary" id="btnGenerate" onclick="generate()" disabled>
+    생성하기
+  </button>
+</div>
+
+<script>
+  // ── 상태 ──
+  let collections = [];      // { id, name, modes[], defaultModeId }[]
+  let selectedIds = new Set();
+  let excludedModes = new Map(); // collectionId -> Set<modeId>
+  let frameCount = 0;
+  let frameNames = [];
+
+  // ── UI 상태 전환 ──
+  function showLoading() {
+    document.getElementById('loadingState').classList.add('visible');
+    document.getElementById('errorState').classList.remove('visible');
+    document.getElementById('mainContent').classList.remove('visible');
+  }
+  function showError(msg) {
+    document.getElementById('loadingState').classList.remove('visible');
+    document.getElementById('mainContent').classList.remove('visible');
+    document.getElementById('errorState').classList.add('visible');
+    document.getElementById('errorMsg').textContent = msg;
+  }
+  function showMain() {
+    document.getElementById('loadingState').classList.remove('visible');
+    document.getElementById('errorState').classList.remove('visible');
+    document.getElementById('mainContent').classList.add('visible');
+  }
+
+  // ── Collection 렌더링 ──
+  function renderCollections() {
+    const list = document.getElementById('collectionList');
+    list.innerHTML = '';
+
+    collections.forEach((col) => {
+      const isSelected = selectedIds.has(col.id);
+      const excluded = excludedModes.get(col.id) || new Set();
+      const activeModeCount = col.modes.filter((m) => !excluded.has(m.modeId)).length;
+
+      const item = document.createElement('div');
+      item.className = 'collection-item' + (isSelected ? ' selected' : '');
+      item.dataset.id = col.id;
+
+      // mode 태그 (X 버튼 포함)
+      const modeTagsHtml = col.modes.map((m) => {
+        const isExcluded = excluded.has(m.modeId);
+        return `<span class="mode-tag${isExcluded ? ' excluded' : ''}" data-mode-id="${m.modeId}" data-col-id="${col.id}">
+          ${m.name}
+          <span class="mode-tag-close" data-mode-id="${m.modeId}" data-col-id="${col.id}" title="${isExcluded ? '포함' : '제외'}">
+            <svg width="8" height="8" viewBox="0 0 8 8" fill="none">
+              ${isExcluded
+                ? `<line x1="1" y1="4" x2="7" y2="4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>`
+                : `<line x1="1.5" y1="1.5" x2="6.5" y2="6.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                   <line x1="6.5" y1="1.5" x2="1.5" y2="6.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>`
+              }
+            </svg>
+          </span>
+        </span>`;
+      }).join('');
+
+      item.innerHTML = `
+        <div class="collection-row">
+          <div class="checkbox">
+            <svg class="checkbox-check" viewBox="0 0 8 8" fill="none">
+              <polyline points="1,4 3,6 7,2" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <div class="collection-name">${col.name}</div>
+          <span style="font-size:10px; color:var(--text-secondary);">${activeModeCount} modes</span>
+        </div>
+        <div class="mode-tags">${modeTagsHtml}</div>
+      `;
+
+      // 컬렉션 카드 클릭 → 체크박스 토글 (X 버튼 클릭은 별도 처리)
+      item.addEventListener('click', (e) => {
+        if (e.target.closest('.mode-tag-close')) return;
+        toggleCollection(col.id);
+      });
+
+      // X 버튼 클릭 → 모드 토글
+      item.querySelectorAll('.mode-tag-close').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const modeId = btn.dataset.modeId;
+          const colId = btn.dataset.colId;
+          toggleMode(colId, modeId);
+        });
+      });
+
+      list.appendChild(item);
+    });
+
+    updatePreview();
+  }
+
+  // ── Collection 토글 ──
+  function toggleCollection(id) {
+    if (selectedIds.has(id)) {
+      selectedIds.delete(id);
+    } else {
+      selectedIds.add(id);
+    }
+    renderCollections();
+  }
+
+  // ── 모드 토글 (제외/포함) ──
+  function toggleMode(colId, modeId) {
+    if (!excludedModes.has(colId)) {
+      excludedModes.set(colId, new Set());
+    }
+    const excluded = excludedModes.get(colId);
+    if (excluded.has(modeId)) {
+      excluded.delete(modeId);
+    } else {
+      excluded.add(modeId);
+    }
+    renderCollections();
+  }
+
+  // ── 미리보기 업데이트 ──
+  function updatePreview() {
+    const selected = collections.filter((c) => selectedIds.has(c.id));
+    let count = 0;
+
+    if (selected.length > 0) {
+      // 각 컬렉션에서 제외되지 않은 모드 수 계산
+      const activeModeCounts = selected.map((c) => {
+        const excluded = excludedModes.get(c.id) || new Set();
+        return c.modes.filter((m) => !excluded.has(m.modeId)).length;
+      });
+
+      // 모드가 0인 컬렉션은 제외
+      const validSelected = selected.filter((_, i) => activeModeCounts[i] > 0);
+      const validCounts = activeModeCounts.filter((n) => n > 0);
+
+      if (validSelected.length > 0) {
+        const combinations = validCounts.reduce((a, b) => a * b, 1);
+        count = frameCount * combinations;
+        const formulaParts = validSelected.map((c, i) => `<span>${c.name}</span>(${validCounts[i]})`);
+        const framesPart = frameCount > 1 ? `<span>프레임</span>(${frameCount}) × ` : '';
+        document.getElementById('previewFormula').innerHTML =
+          framesPart + formulaParts.join(' × ') + ` = <span>${count}개</span>`;
+      } else {
+        document.getElementById('previewFormula').innerHTML = '—';
+      }
+    } else {
+      document.getElementById('previewFormula').innerHTML = '—';
+    }
+
+    document.getElementById('previewCount').textContent = count;
+    document.getElementById('btnGenerate').disabled = count === 0;
+  }
+
+  // ── 생성 ──
+  function generate() {
+    if (selectedIds.size === 0) return;
+
+    // 선택된 컬렉션별 활성 모드 ID 목록 생성
+    const selectedCollections = [...selectedIds].map((colId) => {
+      const col = collections.find((c) => c.id === colId);
+      const excluded = excludedModes.get(colId) || new Set();
+      const activeModeIds = col.modes
+        .filter((m) => !excluded.has(m.modeId))
+        .map((m) => m.modeId);
+      return { collectionId: colId, activeModeIds };
+    }).filter((c) => c.activeModeIds.length > 0);
+
+    parent.postMessage({
+      pluginMessage: {
+        type: 'generate',
+        selectedCollectionIds: [...selectedIds],
+        selectedCollections,
+      }
+    }, '*');
+  }
+
+  // ── 새로고침 ──
+  function refresh() {
+    showLoading();
+    parent.postMessage({ pluginMessage: { type: 'analyze' } }, '*');
+  }
+
+  // ── Toast ──
+  function showToast(msg) {
+    const toast = document.getElementById('toast');
+    document.getElementById('toastMsg').textContent = msg;
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 2800);
+  }
+
+  // ── code.js 메시지 수신 ──
+  window.onmessage = (event) => {
+    const msg = event.data.pluginMessage;
+    if (!msg) return;
+
+    switch (msg.type) {
+      case 'collections':
+        collections = msg.collections;
+        frameCount = msg.frameCount;
+        frameNames = msg.frameNames;
+
+        // 모두 기본 선택, 제외 모드 초기화
+        selectedIds = new Set(collections.map((c) => c.id));
+        excludedModes = new Map();
+
+        // 프레임 정보 표시
+        document.getElementById('frameNames').textContent =
+          frameNames.length === 1 ? frameNames[0] : frameNames.slice(0, 2).join(', ') + (frameNames.length > 2 ? ` 외 ${frameNames.length - 2}개` : '');
+        document.getElementById('frameCount').textContent = frameCount + '개';
+
+        showMain();
+        renderCollections();
+        break;
+
+      case 'error':
+        showError(msg.message);
+        break;
+
+      case 'done':
+        showToast(`${msg.count}개의 프레임이 생성되었습니다.`);
+        break;
+    }
+  };
+</script>
+</body>
+</html>
